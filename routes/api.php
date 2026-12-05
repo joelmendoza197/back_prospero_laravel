@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IngresoController;
 use App\Http\Controllers\DeudaController;
 use App\Http\Controllers\PresupuestoController;
@@ -24,18 +25,13 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
-    Route::apiResource('ingresos', IngresoController::class);
-});
+    // Inicio
+    Route::get('dashboard', [DashboardController::class, 'index']);
 
-Route::middleware('auth:sanctum')->group(function () {
+    // Ingresos
     Route::apiResource('ingresos', IngresoController::class);
-    Route::apiResource('deudas', DeudaController::class);
-    Route::post('deudas/{deuda}/pagos', [DeudaController::class, 'registrarPago']);
-    Route::delete('deudas/{deuda}/pagos/{cuota}', [DeudaController::class, 'eliminarPago']);
-});
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::apiResource('ingresos', IngresoController::class);
+    // Deudas
     Route::apiResource('deudas', DeudaController::class);
     Route::post('deudas/{deuda}/pagos', [DeudaController::class, 'registrarPago']);
     Route::delete('deudas/{deuda}/pagos/{cuota}', [DeudaController::class, 'eliminarPago']);
