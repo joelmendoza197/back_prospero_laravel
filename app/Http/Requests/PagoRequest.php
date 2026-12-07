@@ -25,7 +25,7 @@ class PagoRequest extends FormRequest
     {
         return [
             'numero_cuota' => 'required|integer|min:1',
-            'monto_pagado' => 'required|numeric',
+            'monto_pagado' => 'required|numeric|min:0.01|max:99999999',
             'fecha_pago'   => 'required|date',
         ];
     }

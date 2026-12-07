@@ -14,8 +14,11 @@ class Authenticate extends Middleware
      */
     protected function redirectTo($request)
     {
-        if (! $request->expectsJson()) {
-            return route('login');
+        // La API nunca redirige: sin sesión válida responde 401 y el frontend vuelve al login.
+        // (Antes intentaba ir a route('login'), que no existe, y respondía 500.)
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return null;
         }
+        return url('/');
     }
 }

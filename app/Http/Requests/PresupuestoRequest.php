@@ -23,8 +23,9 @@ class PresupuestoRequest extends FormRequest
         return [
             'nombre' => 'required|string|max:255',
             'mes'    => 'required|date_format:Y-m',
-            'monto_asignado'  => 'required|numeric|min:0',
+            'monto_asignado'  => 'required|numeric|gt:0|max:99999999',
             'sobrante_real'  => 'nullable|numeric',
+            'plantilla_id'   => 'nullable|integer|exists:plantillas,id',
         ];
     }
 }

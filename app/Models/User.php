@@ -38,7 +38,20 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'avatar_url', // guarda la ruta interna; al frontend se envía "avatar" (URL completa)
     ];
+
+    protected $appends = ['avatar'];
+
+    /**
+     * URL pública de la imagen de perfil (o null).
+     * La columna avatar_url guarda la ruta dentro del disco "public" (p. ej. avatars/1/xxx.webp).
+     * url() usa el host de la petición, así la URL sirve aunque APP_URL sea otro.
+     */
+    public function getAvatarAttribute(): ?string
+    {
+        return $this->avatar_url ? url('storage/' . $this->avatar_url) : null;
+    }
 
     /**
      * The attributes that should be cast.

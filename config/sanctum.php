@@ -44,7 +44,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Minutos de vida de un token. Al vencer, la API responde 401 y el frontend vuelve al login.
+    'expiration' => env('SANCTUM_EXPIRATION', 720),
 
     /*
     |--------------------------------------------------------------------------

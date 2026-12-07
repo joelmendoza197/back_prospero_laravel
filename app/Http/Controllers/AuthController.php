@@ -7,6 +7,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use App\Models\VerificacionCorreo;
+use App\Services\VerificacionCorreoService;
+use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -20,6 +23,9 @@ class AuthController extends Controller
         'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
         'email.email' => 'Por favor, ingresa una dirección de correo válida.',
     ];
+
+    // Los correos se guardan en minúsculas: Ana@x.com y ana@x.com son la misma cuenta
+    $request->merge(['email' => strtolower(trim((string) $request->email))]);
 
     $validated = $request->validate([
         'name' => 'required|string|max:255',
@@ -36,7 +42,17 @@ class AuthController extends Controller
         'password' => Hash::make($validated['password']),
     ]);
     
-    return response()->json(['message' => '¡Cuenta creada con éxito!'], 201);
+    // La cuenta queda pendiente hasta que confirme el correo
+    $enviado = app(VerificacionCorreoService::class)->enviar($user, $user->email, VerificacionCorreo::REGISTRO);
+
+    // La cuenta queda creada aunque el correo falle: podrá pedir otro con "Reenviar"
+    return response()->json([
+        'message'        => $enviado
+            ? 'Cuenta creada. Te enviamos un correo para confirmarla.'
+            : 'Cuenta creada, pero no pudimos enviar el correo de confirmación. Usa "Reenviar correo" en unos minutos.',
+        'email'          => $user->email,
+        'correo_enviado' => $enviado,
+    ], 201);
 }
 
 public function login(Request $request) {
@@ -45,8 +61,8 @@ public function login(Request $request) {
         'password' => 'required|string'
     ]);
 
-    // Revisar email
-    $user = User::where('email', $fields['email'])->first();
+    // Revisar email (sin distinguir mayúsculas)
+    $user = User::whereRaw('lower(email) = ?', [strtolower(trim($fields['email']))])->first();
 
     // Revisar password
     if (!$user || !Hash::check($fields['password'], $user->password)) {
@@ -55,12 +71,77 @@ public function login(Request $request) {
         ], 401);
     }
 
-    $token = $user->createToken('prospero_token')->plainTextToken;
+    // Sin correo confirmado no se puede entrar
+    if (!$user->email_verified_at) {
+        return response()->json([
+            'message' => 'Confirma tu correo para activar la cuenta. Revisa tu bandeja de entrada.',
+            'code'    => 'correo_no_verificado',
+            'email'   => $user->email,
+        ], 403);
+    }
+
+        $token = $user->createToken('prospero_token')->plainTextToken;
 
     return response([
         'user' => $user,
-        'token' => $token
+        'token' => $token,
+        // Minutos de vida del token (null = no vence)
+        'expira_en' => config('sanctum.expiration'),
     ], 200);
+}
+
+// POST /api/verificar-correo  { token } — confirma un registro o un cambio de correo
+public function verificarCorreo(Request $request, VerificacionCorreoService $servicio)
+{
+    $request->validate(['token' => 'required|string']);
+    $v = $servicio->buscar($request->token);
+    if (!$v) {
+        return response()->json([
+            'message' => 'El enlace no es válido o ya venció. Pide uno nuevo.',
+            'code'    => 'enlace_invalido',
+        ], 422);
+    }
+
+    return DB::transaction(function () use ($v) {
+        $user = $v->user;
+
+        if ($v->tipo === VerificacionCorreo::CAMBIO) {
+            // Pudo haberlo tomado otra cuenta mientras tanto, o haberse cancelado el cambio
+            $ocupado = User::where('email', $v->email)->where('id', '!=', $user->id)->exists();
+            if ($ocupado || $user->pending_email !== $v->email) {
+                $v->delete();
+                return response()->json([
+                    'message' => $ocupado ? 'Ese correo ya lo usa otra cuenta.' : 'Este cambio de correo fue cancelado.',
+                    'code'    => 'enlace_invalido',
+                ], 422);
+            }
+            $user->forceFill(['email' => $v->email, 'pending_email' => null, 'email_verified_at' => now()])->save();
+        } else {
+            $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
+        }
+
+        $v->delete();
+        return response()->json(['tipo' => $v->tipo, 'email' => $user->email]);
+    });
+}
+
+// POST /api/reenviar-verificacion  { email } — reenvía el enlace de una cuenta sin confirmar
+public function reenviarVerificacion(Request $request, VerificacionCorreoService $servicio)
+{
+    $request->validate(['email' => 'required|email']);
+    $user = User::whereRaw('lower(email) = ?', [strtolower(trim($request->email))])->first();
+    if ($user && !$user->email_verified_at && !$servicio->enviar($user, $user->email, VerificacionCorreo::REGISTRO)) {
+        return response()->json(['message' => 'No pudimos enviar el correo en este momento. Intenta de nuevo en unos minutos.'], 503);
+    }
+    // Misma respuesta exista o no la cuenta: no revela qué correos están registrados
+    return response()->json(['message' => 'Si la cuenta existe y no está confirmada, te enviamos un nuevo enlace.']);
+}
+
+// POST /api/logout — invalida el token actual en el servidor
+public function logout(Request $request)
+{
+    $request->user()->currentAccessToken()->delete();
+    return response()->json(['message' => 'Sesión cerrada']);
 }
 
 }

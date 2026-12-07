@@ -13,6 +13,20 @@ class Presupuesto extends Model
         'sobrante_real'
     ];
 
+    // Todo plan nace con su categoría fija "Ahorros"
+    protected static function booted()
+    {
+        static::created(function (Presupuesto $p) {
+            $p->items()->create([
+                'nombre'              => 'Ahorros',
+                'es_ahorro'           => true,
+                'porcentaje'          => 0,
+                'monto_presupuestado' => 0,
+                'orden'               => 0,
+            ]);
+        });
+    }
+
     public function items()
     {
         return $this->hasMany(PresupuestoItem::class)->orderBy('orden');

@@ -59,5 +59,18 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
+
+        // Límites propios para la confirmación de correo (cada uno con su contador)
+        RateLimiter::for('confirmar-correo', function (Request $request) {
+            return Limit::perMinute(20)->by('confirmar|' . $request->ip());
+        });
+        RateLimiter::for('reenviar-correo', function (Request $request) {
+            // Por cuenta (usuario o correo) y por IP: evita llenar de correos una bandeja ajena
+            $quien = optional($request->user())->id ?: strtolower((string) $request->input('email'));
+            return [
+                Limit::perMinute(3)->by('reenviar|' . $quien),
+                Limit::perMinute(10)->by('reenviar-ip|' . $request->ip()),
+            ];
+        });
     }
 }

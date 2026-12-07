@@ -22,8 +22,8 @@ class PresupuestoItemRequest extends FormRequest
     {
         return [
             'nombre'              => 'required|string|max:255',
-            'porcentaje'          => 'nullable|numeric',
-            'monto_presupuestado' => 'required|numeric',
+            'porcentaje'          => 'nullable|numeric|min:0|max:100',
+            'monto_presupuestado' => 'required|numeric|min:0|max:99999999',
             'completado'          => 'boolean',
             'orden'               => 'integer|min:0',
         ];

@@ -10,10 +10,10 @@ class IngresoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'monto'       => 'required|numeric|min:0.01',
+            'monto'       => 'required|numeric|min:0.01|max:99999999',
             'descripcion' => 'required|string|max:255',
             'recurrencia' => 'required|in:ninguna,semanal,mensual',
-            'fecha'       => 'required|date',
+            'fecha'       => 'required|date|after_or_equal:2000-01-01|before_or_equal:2100-12-31',
         ];
     }
 

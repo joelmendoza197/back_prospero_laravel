@@ -37,6 +37,15 @@ class DeudaController extends Controller
         if ($deuda->user_id !== $request->user()->id)
             return response()->json(['message' => 'No autorizado'], 403);
 
+        // No se puede acortar la deuda por debajo de una cuota ya pagada
+        $ultimaPagada = (int) $deuda->pagos()->max('numero_cuota');
+        if ($request->meses < $ultimaPagada) {
+            return response()->json([
+                'message' => "Ya registraste el pago de la cuota {$ultimaPagada}. La deuda no puede tener menos meses.",
+                'errors'  => ['meses' => ['Menor que la última cuota pagada.']],
+            ], 422);
+        }
+
         $deuda->update($request->validated());
         return response()->json($deuda->load('pagos'));
     }
@@ -56,6 +65,19 @@ class DeudaController extends Controller
     {
         if ($deuda->user_id !== $request->user()->id)
             return response()->json(['message' => 'No autorizado'], 403);
+
+        if ($request->numero_cuota > $deuda->meses) {
+            return response()->json([
+                'message' => "La deuda solo tiene {$deuda->meses} cuotas.",
+                'errors'  => ['numero_cuota' => ['Cuota inexistente.']],
+            ], 422);
+        }
+        if ($request->fecha_pago < \Carbon\Carbon::parse($deuda->fecha_inicio)->toDateString()) {
+            return response()->json([
+                'message' => 'La fecha del pago no puede ser anterior al inicio de la deuda.',
+                'errors'  => ['fecha_pago' => ['Anterior al inicio de la deuda.']],
+            ], 422);
+        }
 
         $pago = DeudaPago::updateOrCreate(
             ['deuda_id' => $deuda->id, 'numero_cuota' => $request->numero_cuota],

@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 
@@ -37,5 +38,17 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+    }
+
+    /**
+     * Sin sesión válida (token vencido, revocado o ausente): la API responde siempre 401 en JSON.
+     * El frontend detecta el 401 y vuelve al login. Nunca se redirige a una ruta "login" del backend.
+     */
+    protected function unauthenticated($request, AuthenticationException $exception)
+    {
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return response()->json(['message' => 'Tu sesión expiró. Vuelve a iniciar sesión.'], 401);
+        }
+        return redirect()->guest(url('/'));
     }
 }

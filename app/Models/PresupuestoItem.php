@@ -7,23 +7,56 @@ class PresupuestoItem extends Model
 {
     // monto_real ya no es editable: el saldo se calcula a partir de los gastos.
     protected $fillable = [
-        'presupuesto_id', 'nombre', 'porcentaje',
+        'presupuesto_id', 'nombre', 'es_ahorro', 'porcentaje',
         'monto_presupuestado', 'completado', 'orden'
     ];
 
-    protected $casts = ['completado' => 'boolean'];
+    protected $casts = ['completado' => 'boolean', 'es_ahorro' => 'boolean'];
 
     // Se envían siempre en el JSON del item
     protected $appends = ['gastado', 'saldo'];
 
+    // gastos_sum_monto lo genera withSum(); no hace falta enviarlo además de "gastado"
+    protected $hidden = ['gastos_sum_monto', 'ahorros_sum_monto'];
+
+    public function presupuesto()
+    {
+        return $this->belongsTo(Presupuesto::class);
+    }
+
+    public function gastos()
+    {
+        return $this->hasMany(Gasto::class);
+    }
+
+    // Depósitos de ahorro (solo en la categoría fija Ahorros)
+    public function ahorros()
+    {
+        return $this->hasMany(Ahorro::class);
+    }
+
+    /** Carga gastos + depósitos sumados en una sola consulta (evita N+1). */
+    public function scopeWithGastado($q)
+    {
+        return $q->withSum('gastos', 'monto')->withSum('ahorros', 'monto');
+    }
+
     /**
-     * Total gastado en esta categoría.
-     * TODO (módulo de gastos): reemplazar por la suma real, p. ej.
-     *   return (float) $this->gastos()->sum('monto');
+     * Total usado de esta categoría: gastos + depósitos de ahorro.
+     * Usa withGastado() si se cargó (evita una consulta por item).
      */
     public function getGastadoAttribute(): float
     {
-        return 0.0;
+        if (!$this->exists) {
+            return 0.0;
+        }
+        $gastos = array_key_exists('gastos_sum_monto', $this->attributes)
+            ? (float) $this->attributes['gastos_sum_monto']
+            : (float) $this->gastos()->sum('monto');
+        $ahorros = array_key_exists('ahorros_sum_monto', $this->attributes)
+            ? (float) $this->attributes['ahorros_sum_monto']
+            : (float) $this->ahorros()->sum('monto');
+        return round($gastos + $ahorros, 2);
     }
 
     /**
