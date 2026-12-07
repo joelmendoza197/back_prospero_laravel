@@ -150,7 +150,8 @@ class DashboardController extends Controller
             ->filter(fn ($p) => Carbon::parse($p->fecha_pago)->lte($cierre))
             ->sum('monto_pagado');
 
-        return max(0, (float) $deuda->valor_total - (float) $pagado);
+        // Mismo criterio que el módulo de Deudas: total a pagar (con intereses) - pagado
+        return max(0, $deuda->total_a_pagar - (float) $pagado);
     }
 
     private function deudaPendiente($deudas, Carbon $mes): float

@@ -7,11 +7,11 @@ class PresupuestoItem extends Model
 {
     // monto_real ya no es editable: el saldo se calcula a partir de los gastos.
     protected $fillable = [
-        'presupuesto_id', 'nombre', 'es_ahorro', 'porcentaje',
+        'presupuesto_id', 'nombre', 'es_ahorro', 'es_fija', 'deuda_id', 'porcentaje',
         'monto_presupuestado', 'completado', 'orden'
     ];
 
-    protected $casts = ['completado' => 'boolean', 'es_ahorro' => 'boolean'];
+    protected $casts = ['completado' => 'boolean', 'es_ahorro' => 'boolean', 'es_fija' => 'boolean'];
 
     // Se envían siempre en el JSON del item
     protected $appends = ['gastado', 'saldo'];
@@ -27,6 +27,12 @@ class PresupuestoItem extends Model
     public function gastos()
     {
         return $this->hasMany(Gasto::class);
+    }
+
+    // Categoría de pago de deuda: sus gastos registran pagos de cuotas
+    public function deuda()
+    {
+        return $this->belongsTo(Deuda::class);
     }
 
     // Depósitos de ahorro (solo en la categoría fija Ahorros)

@@ -114,11 +114,16 @@ class PresupuestoController extends Controller
                             'porcentaje'          => $pi->porcentaje,
                             'monto_presupuestado' => round($pi->porcentaje / 100 * $asignado, 2),
                         ];
-                    if ($pi->es_ahorro) {
+                    if ($pi->es_fija) {
                         // La categoría fija Ahorros ya la creó el modelo: solo se le aplica su %
-                        $presupuesto->items()->where('es_ahorro', true)->update($valores);
+                        $presupuesto->items()->where('es_fija', true)->update($valores);
                     } else {
-                        $presupuesto->items()->create($valores + ['nombre' => $pi->nombre, 'orden' => $i + 1]);
+                        // Ahorros adicionales y pagos de deuda conservan su tipo (si la deuda se borró, queda normal)
+                        $deudaId = $pi->deuda_id && \App\Models\Deuda::where('user_id', $presupuesto->user_id)->whereKey($pi->deuda_id)->exists()
+                            ? $pi->deuda_id : null;
+                        $presupuesto->items()->create($valores + [
+                            'nombre' => $pi->nombre, 'orden' => $i + 1, 'es_ahorro' => $pi->es_ahorro, 'deuda_id' => $deudaId,
+                        ]);
                     }
                 }
 
@@ -215,10 +220,24 @@ class PresupuestoController extends Controller
             return $r;
         }
 
+        $datos = $request->validated();
+        $tipo  = $datos['tipo'] ?? 'normal';
+        $deudaId = null;
+        if ($tipo === 'deuda') {
+            $deuda = \App\Models\Deuda::where('user_id', $request->user()->id)->find($datos['deuda_id']);
+            if (!$deuda) {
+                return response()->json(['message' => 'La deuda no existe.'], 422);
+            }
+            if ($presupuesto->items()->where('deuda_id', $deuda->id)->exists()) {
+                return response()->json(['message' => "Este plan ya tiene una categoría de pago para «{$deuda->nombre}»."], 422);
+            }
+            $deudaId = $deuda->id;
+        }
+
         $orden = $presupuesto->items()->max('orden') + 1;
         $item = $presupuesto->items()->create(array_merge(
-            $request->validated(),
-            ['orden' => $orden]
+            collect($datos)->except(['tipo', 'deuda_id'])->all(),
+            ['orden' => $orden, 'es_ahorro' => $tipo === 'ahorro', 'es_fija' => false, 'deuda_id' => $deudaId]
         ));
         return response()->json($item, 201);
     }
@@ -245,11 +264,10 @@ class PresupuestoController extends Controller
             ], 422);
         }
 
-        $datos = $request->validated();
-        if ($item->es_ahorro) {
+        $datos = collect($request->validated())->except(['tipo', 'deuda_id', 'es_ahorro', 'es_fija'])->all();
+        if ($item->es_fija) {
             $datos['nombre'] = 'Ahorros'; // categoría fija: solo % y monto son editables
         }
-        unset($datos['es_ahorro']);
 
         $item->update($datos);
         return response()->json($item);
@@ -263,8 +281,11 @@ class PresupuestoController extends Controller
 
         Meses::asegurarAbierto($request->user()->id, $presupuesto->mes);
 
-        if ($item->es_ahorro) {
+        if ($item->es_fija) {
             return response()->json(['message' => 'La categoría Ahorros es fija y no se puede eliminar.'], 422);
+        }
+        if ($item->ahorros()->exists()) {
+            return response()->json(['message' => "No se puede eliminar «{$item->nombre}»: tiene ahorros registrados."], 422);
         }
 
         if ($item->gastos()->exists()) {

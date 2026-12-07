@@ -26,6 +26,9 @@ class PresupuestoItemRequest extends FormRequest
             'monto_presupuestado' => 'required|numeric|min:0|max:99999999',
             'completado'          => 'boolean',
             'orden'               => 'integer|min:0',
+            // Solo al crear: tipo de categoría
+            'tipo'                => 'nullable|in:normal,ahorro,deuda',
+            'deuda_id'            => 'nullable|required_if:tipo,deuda|integer|exists:deudas,id',
         ];
     }
 }

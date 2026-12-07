@@ -13,3 +13,12 @@ npm-debug.log
 yarn-error.log
 /.idea
 /.vscode
+
+# Variables de entorno: nunca se suben (solo la plantilla .env.example)
+.env.*
+!.env.example
+# Logs, respaldos y volcados de base de datos
+*.log
+*.sql
+*.dump
+*.sqlite

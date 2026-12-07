@@ -41,7 +41,13 @@ class User extends Authenticatable implements MustVerifyEmail
         'avatar_url', // guarda la ruta interna; al frontend se envía "avatar" (URL completa)
     ];
 
-    protected $appends = ['avatar'];
+    protected $appends = ['avatar', 'terminos_pendientes'];
+
+    /** true si el usuario no aceptó la versión vigente de los Términos y la Política de Privacidad. */
+    public function getTerminosPendientesAttribute(): bool
+    {
+        return $this->terminos_version !== config('legal.version');
+    }
 
     /**
      * URL pública de la imagen de perfil (o null).

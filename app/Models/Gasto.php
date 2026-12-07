@@ -12,6 +12,12 @@ class Gasto extends Model
         'fecha' => 'date:Y-m-d',
     ];
 
+    // Pago de cuota creado por este gasto (categorías de pago de deuda)
+    public function pago()
+    {
+        return $this->hasOne(DeudaPago::class);
+    }
+
     public function item()
     {
         return $this->belongsTo(PresupuestoItem::class, 'presupuesto_item_id');

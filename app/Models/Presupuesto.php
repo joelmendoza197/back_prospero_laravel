@@ -20,6 +20,7 @@ class Presupuesto extends Model
             $p->items()->create([
                 'nombre'              => 'Ahorros',
                 'es_ahorro'           => true,
+                'es_fija'             => true,
                 'porcentaje'          => 0,
                 'monto_presupuestado' => 0,
                 'orden'               => 0,

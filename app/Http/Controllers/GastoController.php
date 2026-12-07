@@ -25,7 +25,7 @@ class GastoController extends Controller
         $categorias = PresupuestoItem::query()
             ->whereHas('presupuesto', fn ($q) => $q->where('user_id', $userId)->where('mes', $mes))
             ->where('es_ahorro', false) // la categoría Ahorros se usa desde el módulo de Ahorros
-            ->with('presupuesto:id,nombre')
+            ->with(['presupuesto:id,nombre', 'deuda.pagos'])
             ->withGastado()
             ->orderBy('presupuesto_id')->orderBy('orden')
             ->get()
@@ -36,12 +36,26 @@ class GastoController extends Controller
                 'presupuestado'=> round((float) $i->monto_presupuestado, 2),
                 'gastado'      => $i->gastado,
                 'saldo'        => $i->saldo,
+                // Categoría de pago de deuda: próxima cuota y su valor sugerido
+                'deuda'        => $i->deuda ? [
+                    'id'             => $i->deuda->id,
+                    'nombre'         => $i->deuda->nombre,
+                    'meses'          => (int) $i->deuda->meses,
+                    'cuotas_pagadas' => $i->deuda->pagos->count(),
+                    'pendiente'      => $i->deuda->pendiente,
+                    'pagada'         => $i->deuda->pagada,
+                    // Pagada: no hay próxima cuota. La sugerencia nunca supera lo pendiente
+                    'proxima_cuota'  => $n = ($i->deuda->pagada ? null : $i->deuda->proximaCuota()),
+                    'cuota_sugerida' => $n ? min($i->deuda->cuota($n), $i->deuda->pendiente) : null,
+                ] : null,
             ]);
 
         $gastos = Gasto::where('user_id', $userId)
             ->whereIn('presupuesto_item_id', $categorias->pluck('id'))
             ->orderByDesc('fecha')->orderByDesc('id')
-            ->get(['id', 'presupuesto_item_id', 'descripcion', 'monto', 'fecha']);
+            ->with('pago:id,gasto_id,numero_cuota')
+            ->get(['id', 'presupuesto_item_id', 'descripcion', 'monto', 'fecha'])
+            ->map(fn ($g) => collect($g->toArray())->except('pago')->put('numero_cuota', $g->pago->numero_cuota ?? null));
 
         return response()->json([
             'mes'                => $mes,
@@ -124,12 +138,58 @@ class GastoController extends Controller
                 ], 422);
             }
 
-            $gasto->fill($datos)->save();
+            // Pago de deuda: el gasto paga una cuota (la indicada o la próxima pendiente)
+            $cuota = null;
+            if ($item->deuda_id) {
+                $deuda = $item->deuda;
+                $actual = $gasto->exists ? $gasto->pago : null;
+
+                // Deuda pagada o pago mayor a lo pendiente (al editar, el monto anterior vuelve a contar)
+                $maximo = $deuda->maximoPago($actual && $actual->deuda_id === $deuda->id ? (float) $actual->monto_pagado : 0);
+                if ($maximo <= 0.009) {
+                    return $this->error('presupuesto_item_id', "«{$deuda->nombre}» ya está pagada por completo. No se pueden registrar más pagos.");
+                }
+                if ((float) $datos['monto'] > $maximo + 0.001) {
+                    return $this->error('monto', "El pago supera lo pendiente de «{$deuda->nombre}» ($" . number_format($maximo, 2) . ').');
+                }
+                $cuota = $datos['numero_cuota'] ?? ($actual && $actual->deuda_id === $deuda->id ? $actual->numero_cuota : $deuda->proximaCuota($gasto->id));
+                if (!$cuota) {
+                    return $this->error('presupuesto_item_id', "«{$deuda->nombre}» ya tiene todas sus cuotas pagadas.");
+                }
+                if ($cuota > $deuda->meses) {
+                    return $this->error('numero_cuota', "La deuda solo tiene {$deuda->meses} cuotas.");
+                }
+                $ocupada = $deuda->pagos()->where('numero_cuota', $cuota)
+                    ->where(fn ($q) => $q->whereNull('gasto_id')->orWhere('gasto_id', '!=', $gasto->id ?? 0))->exists();
+                if ($ocupada) {
+                    return $this->error('numero_cuota', "La cuota {$cuota} de «{$deuda->nombre}» ya está pagada.");
+                }
+                if ($datos['fecha'] < \Carbon\Carbon::parse($deuda->fecha_inicio)->toDateString()) {
+                    return $this->error('fecha', 'La fecha no puede ser anterior al inicio de la deuda.');
+                }
+            }
+
+            $gasto->fill(collect($datos)->except('numero_cuota')->all())->save();
+
+            if ($cuota) {
+                \App\Models\DeudaPago::updateOrCreate(
+                    ['gasto_id' => $gasto->id],
+                    ['deuda_id' => $item->deuda_id, 'numero_cuota' => $cuota, 'monto_pagado' => $gasto->monto, 'fecha_pago' => $gasto->fecha]
+                );
+            } else {
+                // Pasó a una categoría que no es de deuda: deja de ser un pago
+                \App\Models\DeudaPago::where('gasto_id', $gasto->id)->delete();
+            }
 
             return response()->json(
-                collect($gasto->toArray())->only(['id', 'presupuesto_item_id', 'descripcion', 'monto', 'fecha']),
+                collect($gasto->toArray())->only(['id', 'presupuesto_item_id', 'descripcion', 'monto', 'fecha'])->put('numero_cuota', $cuota),
                 $status
             );
         });
+    }
+
+    private function error(string $campo, string $msg)
+    {
+        return response()->json(['message' => $msg, 'errors' => [$campo => [$msg]]], 422);
     }
 }

@@ -55,6 +55,8 @@ class PlantillaController extends Controller
                     'porcentaje' => round($pct, 2),
                     'monto'      => round((float) $item->monto_presupuestado, 2),
                     'es_ahorro'  => (bool) $item->es_ahorro,
+                    'es_fija'    => (bool) $item->es_fija,
+                    'deuda_id'   => $item->deuda_id,
                     'orden'      => $i,
                 ]);
             }

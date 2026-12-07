@@ -60,6 +60,18 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
 
+        // Inicio de sesión: 5 intentos por minuto por cuenta y 20 por IP (fuerza bruta)
+        RateLimiter::for('login', function (Request $request) {
+            return [
+                Limit::perMinute(5)->by('login|' . strtolower((string) $request->input('email')) . '|' . $request->ip()),
+                Limit::perMinute(20)->by('login-ip|' . $request->ip()),
+            ];
+        });
+        // Registro: evita la creación masiva de cuentas
+        RateLimiter::for('registro', function (Request $request) {
+            return Limit::perMinute(5)->by('registro|' . $request->ip());
+        });
+
         // Límites propios para la confirmación de correo (cada uno con su contador)
         RateLimiter::for('confirmar-correo', function (Request $request) {
             return Limit::perMinute(20)->by('confirmar|' . $request->ip());

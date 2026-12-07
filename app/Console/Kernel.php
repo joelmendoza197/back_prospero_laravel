@@ -15,7 +15,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Seguridad y minimización de datos (requiere el cron de Laravel en el servidor:
+        // * * * * * cd /ruta/al/proyecto && php artisan schedule:run >> /dev/null 2>&1)
+        $schedule->command('sanctum:prune-expired --hours=24')->daily();
+        $schedule->command('seguridad:limpiar')->daily();
     }
 
     /**

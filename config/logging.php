@@ -50,7 +50,8 @@ return [
     'channels' => [
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single'],
+            // Un archivo por día y se conservan 14 días (minimización de datos personales en logs)
+            'channels' => ['daily'],
             'ignore_exceptions' => false,
         ],
 

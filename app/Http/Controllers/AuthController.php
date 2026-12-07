@@ -31,8 +31,13 @@ class AuthController extends Controller
         'name' => 'required|string|max:255',
         'household_name' => 'required|string|max:255',
         'email' => 'required|string|email|max:255|unique:users',
-        'password' => 'required|string|min:8|confirmed',
-    ], $messages);
+        'password' => ['required', 'string', 'min:8', 'confirmed', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
+        // Consentimiento explícito de los Términos y la Política de Privacidad
+        'acepta_terminos' => 'accepted',
+    ], $messages + [
+        'password.regex' => 'La contraseña debe tener al menos una letra y un número.',
+        'acepta_terminos.accepted' => 'Debes aceptar los Términos del Servicio y la Política de Privacidad.',
+    ]);
 
     // 2. Si pasa la validación, creamos el usuario
     $user = User::create([
@@ -41,6 +46,7 @@ class AuthController extends Controller
         'email' => $validated['email'],
         'password' => Hash::make($validated['password']),
     ]);
+    $user->forceFill(['terminos_aceptados_at' => now(), 'terminos_version' => config('legal.version')])->save();
     
     // La cuenta queda pendiente hasta que confirme el correo
     $enviado = app(VerificacionCorreoService::class)->enviar($user, $user->email, VerificacionCorreo::REGISTRO);

@@ -59,6 +59,8 @@ class AhorroController extends Controller
             ->map(fn ($i) => [
                 'id'            => $i->id,
                 'plan'          => $i->presupuesto->nombre,
+                'nombre'        => $i->nombre,
+                'es_fija'       => (bool) $i->es_fija,
                 'mes'           => $i->presupuesto->mes,
                 'presupuestado' => round((float) $i->monto_presupuestado, 2),
                 // En un mes cerrado el saldo ya se liberó en el cierre

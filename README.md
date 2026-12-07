@@ -1,64 +1,110 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
+# Próspero · API (backend)
 
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST de **Próspero**, una plataforma para organizar las finanzas de un hogar: ingresos, presupuestos por categorías, gastos, ahorros, metas y deudas.
 
-## About Laravel
+Este repositorio es el **backend** (Laravel). El frontend (React) está en
+[front_prospero_laravel_react](https://github.com/joelmendoza197/front_prospero_laravel_react).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Funcionalidades
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Cuentas**: registro con confirmación de correo, inicio de sesión con tokens (Sanctum), recuperación de contraseña, cambio de correo con confirmación, foto de perfil.
+- **Ingresos** del mes, incluidos los retiros de ahorro y el saldo que pasa de un mes cerrado.
+- **Presupuestos** mensuales por categorías, con plantillas (por porcentaje o por montos fijos), categoría fija de Ahorros, ahorros adicionales y categorías de pago de deuda.
+- **Gastos** que se descuentan del saldo de cada categoría; los de una categoría de deuda registran automáticamente el pago de la cuota.
+- **Ahorros** con depósitos asignables a metas y retiros que vuelven como saldo para presupuestar.
+- **Metas** con aporte mensual fijo o porcentual y predicción de avance.
+- **Deudas** con tabla de amortización (sin interés, francés o alemán) y bloqueo de pagos cuando la deuda está saldada.
+- **Cierre de mes**: lo que sobró pasa al mes siguiente o a ahorros, y el mes queda bloqueado.
+- **Inicio (dashboard)** con indicadores y series para gráficas.
+- **Privacidad**: registro del consentimiento, exportación de los datos en JSON y eliminación de la cuenta.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Requisitos
 
-## Learning Laravel
+- PHP 8.0 o superior con las extensiones `pdo_pgsql`, `mbstring`, `fileinfo` y `openssl`
+- Composer 2
+- PostgreSQL 13 o superior
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Instalación
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+git clone https://github.com/joelmendoza197/app_prospero_react.git
+cd app_prospero_react
 
-## Laravel Sponsors
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+Crea la base de datos y completa en `.env` los datos de conexión (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Luego:
 
-### Premium Partners
+```bash
+php artisan migrate
+php artisan storage:link   # para servir las fotos de perfil
+php artisan serve          # http://127.0.0.1:8000
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+### Variables de entorno principales
 
-## Contributing
+| Variable | Para qué sirve |
+|---|---|
+| `FRONTEND_URL` | Dirección del frontend. Los enlaces de los correos apuntan aquí y CORS solo acepta este origen. |
+| `DB_*` | Conexión a PostgreSQL (`DB_CONNECTION=pgsql`). |
+| `MAIL_*` | Envío de correos. Con `MAIL_MAILER=log` se escriben en `storage/logs/` (útil en desarrollo). Con Gmail usa una *contraseña de aplicación*, entre comillas si tiene espacios. |
+| `SANCTUM_EXPIRATION` | Minutos de vida de una sesión (por defecto 720). |
+| `LEGAL_VERSION` | Versión vigente de los Términos y la Política de Privacidad. Si cambia, cada usuario debe aceptarla otra vez. |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Para comprobar el correo: `php artisan correo:prueba tu@correo.com`.
 
-## Code of Conduct
+### Tareas programadas
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Limpian a diario las sesiones vencidas y los enlaces de verificación y recuperación vencidos. En el servidor agrega este cron:
 
-## Security Vulnerabilities
+```
+* * * * * cd /ruta/al/proyecto && php artisan schedule:run >> /dev/null 2>&1
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Endpoints
 
-## License
+Todas las rutas empiezan con `/api` y responden JSON. Salvo las públicas, requieren el encabezado `Authorization: Bearer <token>`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+**Públicas**
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/register` | Crear cuenta (requiere `acepta_terminos`) |
+| POST | `/login` | Iniciar sesión |
+| POST | `/verificar-correo` | Confirmar el correo con el token del enlace |
+| POST | `/reenviar-verificacion` | Reenviar el enlace de confirmación |
+| POST | `/olvide-contrasena` | Pedir el enlace para restablecer la contraseña |
+| POST | `/restablecer-contrasena/validar` | Comprobar un enlace de recuperación |
+| POST | `/restablecer-contrasena` | Guardar la nueva contraseña |
+
+**Con sesión**
+
+| Recurso | Rutas |
+|---|---|
+| Sesión | `POST /logout` |
+| Perfil | `GET·PUT·DELETE /perfil`, `PUT /perfil/password`, `POST·DELETE /perfil/avatar`, `POST /perfil/aceptar-terminos`, `GET /perfil/exportar`, `POST /perfil/correo-pendiente/reenviar`, `DELETE /perfil/correo-pendiente` |
+| Inicio | `GET /dashboard?mes=YYYY-MM` |
+| Ingresos | `GET·POST /ingresos`, `PUT·DELETE /ingresos/{id}` |
+| Presupuestos | `GET /presupuestos?mes=YYYY-MM`, `POST /presupuestos`, `PUT·DELETE /presupuestos/{id}`, `POST /presupuestos/{id}/items`, `PUT·DELETE /presupuestos/{id}/items/{item}` |
+| Plantillas | `GET /plantillas`, `POST /presupuestos/{id}/plantilla`, `DELETE /plantillas/{id}` |
+| Cierre de mes | `GET /cierres`, `GET /cierres/{mes}`, `POST /cierres`, `DELETE /cierres/{mes}` |
+| Gastos | `GET /gastos?mes=YYYY-MM`, `POST /gastos`, `PUT·DELETE /gastos/{id}` |
+| Ahorros | `GET·POST /ahorros`, `PUT·DELETE /ahorros/{id}`, `POST /ahorros/retirar` |
+| Metas | `GET·POST /metas`, `PUT·DELETE /metas/{id}` |
+| Deudas | `GET·POST /deudas`, `PUT·DELETE /deudas/{id}`, `POST /deudas/{id}/pagos`, `DELETE /deudas/{id}/pagos/{cuota}` |
+
+## Seguridad
+
+- Contraseñas con bcrypt y requisitos mínimos (8 caracteres, letras y números).
+- Límite de intentos en inicio de sesión, registro y envío de correos.
+- Cada usuario solo accede a sus propios datos.
+- Enlaces de un solo uso y con vencimiento; en la base se guarda solo su hash.
+- Cabeceras de seguridad en todas las respuestas y `Cache-Control: no-store` en la API.
+
+Antes de publicar en producción revisa **[SEGURIDAD.md](SEGURIDAD.md)**: `APP_DEBUG=false`, HTTPS, el cron y los pendientes conocidos (Laravel 8 ya no recibe parches de seguridad; se recomienda migrar a Laravel 11/12).
+
+## Tecnologías
+
+Laravel 8 · PHP 8 · PostgreSQL · Laravel Sanctum
